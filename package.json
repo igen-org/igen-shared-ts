@@ -1,6 +1,9 @@
 {
     "name": "@igen/shared",
     "version": "1.4.0",
+    "publishConfig": {
+        "registry": "https://nexus/repository/npm-hosted/"
+    },
     "description": "",
     "type": "module",
     "main": "./dist/index.js",
