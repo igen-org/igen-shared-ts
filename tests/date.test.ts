@@ -130,4 +130,55 @@ describe('date utilities', () => {
         expect(isSame(sunday, monday, 'week', { weekStartsOn: 1 })).toBe(false);
         expect(isSame(sunday, monday, 'week')).toBe(true);
     });
+
+    it('parseDate reads dd/MM/yyyy and dd.MM.yyyy as local midnight', () => {
+        expect(parseDate('31/01/2024', 'dd/MM/yyyy')).toEqual(new Date(2024, 0, 31));
+        expect(parseDate(' 05.06.2023 ', 'dd.MM.yyyy')).toEqual(new Date(2023, 5, 5));
+    });
+
+    it('parseDate reads ddMMyy in the current century', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2026, 11, 4));
+        expect(parseDate('310124', 'ddMMyy')).toEqual(new Date(2024, 0, 31));
+    });
+
+    it('parseDate with a format honors the utc option', () => {
+        expect(parseDate('29.02.2024', 'dd.MM.yyyy', { utc: true })?.toISOString()).toBe('2024-02-29T00:00:00.000Z');
+    });
+
+    it('parseDate with a format returns null for missing, malformed or impossible dates', () => {
+        expect(parseDate(null, 'dd/MM/yyyy')).toBeNull();
+        expect(parseDate(undefined, 'dd.MM.yyyy')).toBeNull();
+        expect(parseDate('2024-01-31', 'dd/MM/yyyy')).toBeNull();
+        expect(parseDate('31.01.2024', 'dd/MM/yyyy')).toBeNull();
+        expect(parseDate('31/02/2024', 'dd/MM/yyyy')).toBeNull();
+        expect(parseDate('321324', 'ddMMyy')).toBeNull();
+        expect(parseDate('31/01/2024 10:00', 'dd/MM/yyyy')).toBeNull();
+    });
+
+    it('parseDate with a format does not depend on the current day of month', () => {
+        vi.useFakeTimers();
+        vi.setSystemTime(new Date(2024, 0, 31, 15, 30));
+        expect(parseDate('15.02.2024', 'dd.MM.yyyy')).toEqual(new Date(2024, 1, 15));
+    });
+
+    it('formatDate supports the fixed day-first patterns', () => {
+        const date = new Date(2024, 0, 5, 13, 45);
+        expect(formatDate(date, 'dd/MM/yyyy')).toBe('05/01/2024');
+        expect(formatDate(date, 'dd.MM.yyyy')).toBe('05.01.2024');
+        expect(formatDate(date, 'ddMMyy')).toBe('050124');
+        expect(formatDate(date.getTime(), 'dd/MM/yyyy')).toBe('05/01/2024');
+    });
+
+    it('formatDate with a pattern honors the utc option', () => {
+        const date = new Date('2024-01-05T23:30:00.000Z');
+        expect(formatDate(date, 'dd/MM/yyyy', { utc: true })).toBe('05/01/2024');
+    });
+
+    it('formatDate and parseDate round-trip every pattern', () => {
+        const date = new Date(2025, 10, 9);
+        for (const format of ['dd/MM/yyyy', 'dd.MM.yyyy', 'ddMMyy'] as const) {
+            expect(parseDate(formatDate(date, format), format)).toEqual(date);
+        }
+    });
 });

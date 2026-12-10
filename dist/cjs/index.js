@@ -17,8 +17,10 @@ Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./types.js"), exports);
 __exportStar(require("./utils/array.js"), exports);
 __exportStar(require("./utils/date.js"), exports);
+__exportStar(require("./utils/map.js"), exports);
 __exportStar(require("./utils/number.js"), exports);
 __exportStar(require("./utils/object.js"), exports);
+__exportStar(require("./utils/promise.js"), exports);
 __exportStar(require("./utils/std.js"), exports);
 __exportStar(require("./utils/string.js"), exports);
 //# sourceMappingURL=index.js.map

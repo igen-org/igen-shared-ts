@@ -1,3 +1,5 @@
+import type { Optional } from '../types.js';
+
 /**
  * Units supported by the date helpers for shifting, diffing and rounding.
  */
@@ -136,11 +138,94 @@ const diffInMonths = (start: Date, end: Date): number => {
 };
 
 /**
+ * Fixed day-first patterns accepted by `parseDate` and `formatDate`.
+ * `ddMMyy` is the compact form used inside IDs such as `0038MR-310124`.
+ */
+export type DateFormat = 'dd/MM/yyyy' | 'dd.MM.yyyy' | 'ddMMyy';
+
+export type DateFormatOptions = Pick<DateHelperOptions, 'utc'>;
+
+type DateParts = { day: number; month: number; year: number };
+
+type DateFormatSpec = {
+    pattern: RegExp;
+    toYear: (raw: string) => number;
+    format: (parts: DateParts) => string;
+};
+
+const pad2 = (value: number): string => String(value).padStart(2, '0');
+
+const DATE_FORMATS: Record<DateFormat, DateFormatSpec> = {
+    'dd/MM/yyyy': {
+        pattern: /^(\d{2})\/(\d{2})\/(\d{4})$/,
+        toYear: Number,
+        format: ({ day, month, year }) => `${pad2(day)}/${pad2(month)}/${String(year).padStart(4, '0')}`,
+    },
+    'dd.MM.yyyy': {
+        pattern: /^(\d{2})\.(\d{2})\.(\d{4})$/,
+        toYear: Number,
+        format: ({ day, month, year }) => `${pad2(day)}.${pad2(month)}.${String(year).padStart(4, '0')}`,
+    },
+    ddMMyy: {
+        pattern: /^(\d{2})(\d{2})(\d{2})$/,
+        toYear: (raw) => Math.floor(new Date().getFullYear() / 100) * 100 + Number(raw),
+        format: ({ day, month, year }) => `${pad2(day)}${pad2(month)}${pad2(year % 100)}`,
+    },
+};
+
+const isDateFormat = (value: unknown): value is DateFormat => typeof value === 'string' && Object.hasOwn(DATE_FORMATS, value);
+
+const parseWithFormat = (value: string, format: DateFormat, asUtc: boolean): Date | null => {
+    const spec = DATE_FORMATS[format];
+    const match = spec.pattern.exec(value.trim());
+    if (!match) {
+        return null;
+    }
+
+    const day = Number(match[1]);
+    const month = Number(match[2]);
+    const year = spec.toYear(match[3]!);
+
+    const date = new Date(0);
+    if (asUtc) {
+        date.setUTCFullYear(year, month - 1, day);
+    } else {
+        date.setFullYear(year, month - 1, day);
+        date.setHours(0, 0, 0, 0);
+    }
+
+    const valid = asUtc
+        ? date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+        : date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
+
+    return valid ? date : null;
+};
+
+/**
+ * Formats a date with one of the fixed `DateFormat` patterns, in local time unless `utc` is set.
+ */
+export function formatDate(date: Date | number, format: DateFormat, options?: DateFormatOptions): string;
+/**
  * Formats a date using the Intl.DateTimeFormat API helpers.
  */
-export const formatDate = (date: Date, locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string => {
-    return new Intl.DateTimeFormat(locales, options).format(date);
-};
+export function formatDate(date: Date | number, locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string;
+export function formatDate(
+    date: Date | number,
+    localesOrFormat?: Intl.LocalesArgument,
+    options?: Intl.DateTimeFormatOptions & DateFormatOptions,
+): string {
+    if (isDateFormat(localesOrFormat)) {
+        const value = typeof date === 'number' ? new Date(date) : date;
+        const useUtc = options?.utc === true;
+        return DATE_FORMATS[localesOrFormat].format({
+            day: useUtc ? value.getUTCDate() : value.getDate(),
+            month: (useUtc ? value.getUTCMonth() : value.getMonth()) + 1,
+            year: useUtc ? value.getUTCFullYear() : value.getFullYear(),
+        });
+    }
+
+    return new Intl.DateTimeFormat(localesOrFormat, options).format(date);
+}
 
 /**
  * Returns a new Date representing the current instant.
@@ -148,9 +233,24 @@ export const formatDate = (date: Date, locales?: Intl.LocalesArgument, options?:
 export const now = (): Date => new Date();
 
 /**
+ * Parses a string in one of the fixed `DateFormat` patterns to midnight of that day (local time unless `utc` is set).
+ * `ddMMyy` years land in the current century.
+ * @returns null when the value is nullish, does not match the pattern exactly, or names an impossible date such as 31/02.
+ */
+export function parseDate(value: Optional<string>, format: DateFormat, options?: DateFormatOptions): Date | null;
+/**
  * Parses a date value, treating timezone-less ISO strings as UTC when requested.
  */
-export const parseDate = (value: string | number | Date, options?: DateHelperOptions): Date => {
+export function parseDate(value: string | number | Date, options?: DateHelperOptions): Date;
+export function parseDate(
+    value: Optional<string | number | Date>,
+    formatOrOptions?: DateFormat | DateHelperOptions,
+    options?: DateFormatOptions,
+): Date | null {
+    if (isDateFormat(formatOrOptions)) {
+        return typeof value === 'string' ? parseWithFormat(value, formatOrOptions, options?.utc === true) : null;
+    }
+
     if (value instanceof Date) {
         return cloneDate(value);
     }
@@ -159,8 +259,8 @@ export const parseDate = (value: string | number | Date, options?: DateHelperOpt
         return new Date(value);
     }
 
-    return parseDateString(value, options?.utc === true);
-};
+    return parseDateString(String(value), formatOrOptions?.utc === true);
+}
 
 /**
  * Creates a new date shifted by the provided value and unit.

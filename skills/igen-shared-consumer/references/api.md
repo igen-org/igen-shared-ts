@@ -14,6 +14,12 @@ import { isDefined, compact, type Optional } from '@igen/shared';
 
 The package exports from the root package. It publishes ESM, CommonJS, and TypeScript declarations.
 
+Browser-only helpers live in a separate subpath so the root stays safe for Node:
+
+```typescript
+import { copyToClipboard } from '@igen/shared/browser';
+```
+
 ## Reusable Types
 
 ```typescript
@@ -96,6 +102,14 @@ zip<A, B>(a: A[], b: B[]): Array<[A, B]>
 range(start: number, end: number, step = 1): number[]
 flatten<T>(array: T[][]): T[]
 count<T>(array: T[], predicate: (value: T) => boolean): number
+toArray<T>(value: T | T[]): T[]
+createMatrix<T>(rows: number, cols: number, fill: (row: number, col: number) => T): T[][]
+createMatrix<T = undefined>(rows: number, cols: number): Array<Array<T | undefined>>
+uniqueBy<T, K>(array: readonly T[], key: keyof T | ((item: T) => K)): T[]
+sortedBy<T, U>(array: readonly T[], selector: (item: T) => U, direction?: 'asc' | 'desc', compare?: (a, b) => number): T[]
+insertBetweenAll<T>(array: readonly T[], separator: T): T[]
+last<T>(array: readonly T[]): T | undefined
+combine<A, B>(a: readonly A[], b: readonly B[]): Array<[A, B]>
 ```
 
 Examples:
@@ -105,6 +119,11 @@ const ids = compact(rawIds);
 const [enabled, disabled] = partition(features, (feature) => feature.enabled);
 const byType = groupBy(events, (event) => event.type);
 const pages = range(1, pageCount + 1);
+const pageRows = chunk(items, 42); // split an array into a matrix of rows
+const bySerum = uniqueBy(sera, 'id');
+const newestFirst = sortedBy(reports, (report) => report.createdAt, 'desc');
+const withDividers = insertBetweenAll(tables, divider);
+const grid = createMatrix(rows, cols, () => 0);
 ```
 
 Notes:
@@ -114,11 +133,18 @@ Notes:
 - `chunk` throws when `size <= 0`.
 - `range` is end-exclusive, supports descending ranges, normalizes step sign, and throws when `step === 0`.
 - `isEmpty(undefined)` and `isEmpty(null)` return `false`.
+- There is no `arrayToMatrix`: use `chunk(array, size)`.
+- `uniqueBy` keeps the **first** item for each key, compared with `Set` semantics.
+- `sortedBy` never mutates its input. The default comparison handles numbers, bigints, booleans and dates natively, and everything else with `String(a).localeCompare(String(b))`. Nullish selected values always sort last, in both directions. A custom `compare` only receives non-nullish values.
+- `createMatrix` without `fill` gives `undefined` cells; `fill` runs once per cell, so objects are never shared. It throws for negative or non-integer sizes.
+- `insertBetweenAll([], sep)` returns `[]`.
+- `last([])` returns `undefined`, not `null`.
+- `combine` is a cartesian product in input order. Pairs repeated because of duplicate inputs (`===`) appear once.
 
 ## String Helpers
 
 ```typescript
-capitalize(str: string): string
+capitalize(str: string, options?: { lowerRest?: boolean }): string
 snakeCase(str: string): string
 kebabCase(str: string): string
 camelCase(str: string): string
@@ -131,6 +157,8 @@ base64Decode(value: string): string
 trim(str: Optional<string>): string
 isBlank(str: Optional<string>): boolean
 isNotBlank(str: Optional<string>): boolean
+tabularString(rows: ReadonlyArray<readonly string[]>): string
+keepOnly(str: string, charClass: string | RegExp): string
 ```
 
 Examples:
@@ -141,6 +169,12 @@ const envKey = snakeCase('API Token').toUpperCase();
 const route = kebabCase('Patient Search');
 const field = camelCase('patient id');
 const safeLabel = truncate(label, 40);
+const name = capitalize('mARIA', { lowerRest: true }); // 'Maria'
+const tsv = tabularString([
+    ['A', 'B'],
+    ['1', '2'],
+]); // 'A\tB\n1\t2'
+const digits = keepOnly('0038MR-310124', '0-9'); // '0038310124'
 ```
 
 Notes:
@@ -150,6 +184,9 @@ Notes:
 - `countOccurrences` throws when `search` is empty. It advances by `search.length`, so matches are non-overlapping.
 - `trim(null)` and `trim(undefined)` return `''`.
 - `base64Encode` and `base64Decode` operate on UTF-8 strings.
+- `capitalize` keeps the rest of the string as-is unless `lowerRest: true`.
+- `tabularString` does not escape cells; tabs or newlines inside a cell break the layout.
+- `keepOnly` takes the _content_ of a character class (no brackets): `'0-9'`, `'A-Z0-9'`, `/a-z/i`. A RegExp keeps its `i`, `u` and `v` flags.
 
 ## Number Helpers
 
@@ -206,8 +243,13 @@ Notes:
 type DateUnit = 'millisecond' | 'second' | 'minute' | 'hour' | 'day' | 'week' | 'month' | 'year';
 type DateHelperOptions = { utc?: boolean; weekStartsOn?: number };
 
-formatDate(date: Date, locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string
+type DateFormat = 'dd/MM/yyyy' | 'dd.MM.yyyy' | 'ddMMyy';
+type DateFormatOptions = { utc?: boolean };
+
+formatDate(date: Date | number, format: DateFormat, options?: DateFormatOptions): string
+formatDate(date: Date | number, locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string
 now(): Date
+parseDate(value: Optional<string>, format: DateFormat, options?: DateFormatOptions): Date | null
 parseDate(value: string | number | Date, options?: DateHelperOptions): Date
 modifyDate(value: number, unit: DateUnit, date?: Date): Date
 dateDiff(start: Date, end: Date, unit: DateUnit): number
@@ -223,6 +265,10 @@ const parsed = parseDate('2026-05-12T12:30:00', { utc: true });
 const start = startOf(parsed, 'week', { utc: true, weekStartsOn: 1 });
 const end = endOf(parsed, 'day', { utc: true });
 const days = dateDiff(start, end, 'day');
+
+const transplantDate = parseDate(row.dataTransplante, 'dd.MM.yyyy') ?? now();
+const label = formatDate(sampleDate, 'dd/MM/yyyy'); // '05/01/2024'
+const referralDate = parseDate('0038MR-310124'.slice(-6), 'ddMMyy'); // 31 Jan 2024
 ```
 
 Notes:
@@ -233,7 +279,61 @@ Notes:
 - `dateDiff` for `month` and `year` accounts for calendar month lengths.
 - `startOf`/`endOf` week calculations default to Sunday (`weekStartsOn: 0`).
 - With `parseDate(value, { utc: true })`, timezone-less ISO date-time strings are parsed as UTC. Date-only strings still follow JavaScript `Date` parsing behavior.
+- `parseDate(value, format)` returns midnight of that day (local, or UTC with `{ utc: true }`). It returns `null` when the value is nullish, does not match the whole pattern (surrounding whitespace is trimmed, a trailing time is not accepted), or is an impossible date such as `31/02/2024`.
+- `ddMMyy` years are placed in the current century.
+- `formatDate(date, format)` uses local getters unless `{ utc: true }`. Without a known `DateFormat` the second argument is treated as an Intl locale.
+
+## Map Helpers
+
+```typescript
+type FilterKeysOptions<K> = {
+    comparator?: (filterKey: K, mapKey: K) => boolean;
+    keyFn?: (key: K) => PropertyKey;
+};
+
+filterKeys<K, V>(map: ReadonlyMap<K, V>, keys: readonly K[], options?: FilterKeysOptions<K>): Map<K, V>
+```
+
+Notes:
+
+- Returns a new `Map`; the input is not changed.
+- Matching is `SameValueZero` by default, `keyFn(key)` equality with `keyFn` (useful for object keys), or `comparator` when given (it takes precedence).
+
+## Promise Helpers
+
+```typescript
+sleep(ms: number): Promise<void>
+forEachAsync<T>(array: readonly T[], callback: (value: T, index: number) => MaybePromise<void>): Promise<void>
+mapAsync<T, U>(array: readonly T[], callback: (value: T, index: number) => MaybePromise<U>): Promise<U[]>
+```
+
+Notes:
+
+- `forEachAsync` and `mapAsync` are **sequential**: each callback is awaited before the next starts, and the first rejection stops the loop. Use `Promise.all(array.map(...))` for concurrency.
+
+## Browser Helpers (`@igen/shared/browser`)
+
+```typescript
+copyToClipboard(text: string): Promise<void>
+```
+
+Notes:
+
+- Uses `navigator.clipboard.writeText` in secure contexts (https, localhost). Elsewhere it falls back to a hidden textarea and `document.execCommand('copy')`.
+- Rejects when there is no DOM or the browser refuses the copy. Catch the rejection to show feedback.
+- Not exported from the root entrypoint.
 
 ## Migration Guidance
 
 Prefer replacing local utilities with these exports when the behavior matches. Keep project-local helpers only when the consuming app needs different semantics, such as deep equality, deep clone, locale-specific parsing, async `Result` capture, or overlapping substring counts.
+
+Common local names and their shared equivalents:
+
+| Local helper                                           | Shared                                     |
+| ------------------------------------------------------ | ------------------------------------------ |
+| `intersect(a, b)`                                      | `intersection(a, b)`                       |
+| `arrayToMatrix(array, size)`                           | `chunk(array, size)`                       |
+| `sorted(arr, compare)`                                 | `[...arr].sort(compare)` or `sortedBy`     |
+| `capitalize(str)` that lowercases the rest             | `capitalize(str, { lowerRest: true })`     |
+| `last(arr)` returning `null`                           | `last(arr)` returns `undefined`            |
+| `uniqueBy(arr, prop)` built on `Map` (keeps last item) | `uniqueBy(arr, prop)` keeps the first item |

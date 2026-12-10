@@ -1,3 +1,4 @@
+import type { Optional } from '../types.js';
 /**
  * Units supported by the date helpers for shifting, diffing and rounding.
  */
@@ -14,17 +15,33 @@ export type DateHelperOptions = {
     weekStartsOn?: number;
 };
 /**
+ * Fixed day-first patterns accepted by `parseDate` and `formatDate`.
+ * `ddMMyy` is the compact form used inside IDs such as `0038MR-310124`.
+ */
+export type DateFormat = 'dd/MM/yyyy' | 'dd.MM.yyyy' | 'ddMMyy';
+export type DateFormatOptions = Pick<DateHelperOptions, 'utc'>;
+/**
+ * Formats a date with one of the fixed `DateFormat` patterns, in local time unless `utc` is set.
+ */
+export declare function formatDate(date: Date | number, format: DateFormat, options?: DateFormatOptions): string;
+/**
  * Formats a date using the Intl.DateTimeFormat API helpers.
  */
-export declare const formatDate: (date: Date, locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions) => string;
+export declare function formatDate(date: Date | number, locales?: Intl.LocalesArgument, options?: Intl.DateTimeFormatOptions): string;
 /**
  * Returns a new Date representing the current instant.
  */
 export declare const now: () => Date;
 /**
+ * Parses a string in one of the fixed `DateFormat` patterns to midnight of that day (local time unless `utc` is set).
+ * `ddMMyy` years land in the current century.
+ * @returns null when the value is nullish, does not match the pattern exactly, or names an impossible date such as 31/02.
+ */
+export declare function parseDate(value: Optional<string>, format: DateFormat, options?: DateFormatOptions): Date | null;
+/**
  * Parses a date value, treating timezone-less ISO strings as UTC when requested.
  */
-export declare const parseDate: (value: string | number | Date, options?: DateHelperOptions) => Date;
+export declare function parseDate(value: string | number | Date, options?: DateHelperOptions): Date;
 /**
  * Creates a new date shifted by the provided value and unit.
  * @param date Base date, defaults to `now()`.

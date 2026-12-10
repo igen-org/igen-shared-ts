@@ -9,9 +9,11 @@ import {
     isBlank,
     isNotBlank,
     kebabCase,
+    keepOnly,
     stripPrefix,
     stripSuffix,
     snakeCase,
+    tabularString,
     trim,
     truncate,
 } from '../src/utils/string.js';
@@ -19,6 +21,28 @@ import {
 describe('string utilities', () => {
     it('capitalize only affects the first character', () => {
         expect(capitalize('hello')).toBe('Hello');
+        expect(capitalize('hELLO')).toBe('HELLO');
+        expect(capitalize('')).toBe('');
+    });
+
+    it('capitalize lowercases the rest when lowerRest is set', () => {
+        expect(capitalize('hELLO wORLD', { lowerRest: true })).toBe('Hello world');
+    });
+
+    it('tabularString joins cells with tabs and rows with newlines', () => {
+        expect(
+            tabularString([
+                ['a', 'b'],
+                ['c', 'd'],
+            ]),
+        ).toBe('a\tb\nc\td');
+        expect(tabularString([])).toBe('');
+    });
+
+    it('keepOnly removes characters outside the character class', () => {
+        expect(keepOnly('0038MR-310124', '0-9')).toBe('0038310124');
+        expect(keepOnly('ab-12_C', /a-z0-9/i)).toBe('ab12C');
+        expect(keepOnly('a.b-c', '.\\-')).toBe('.-');
     });
 
     it('case converters transform phrases into conventional formats', () => {

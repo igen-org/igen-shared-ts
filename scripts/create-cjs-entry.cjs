@@ -10,5 +10,7 @@ mkdirSync(cjsDir, { recursive: true });
 // Mark the CJS output so Node treats .js files in this folder as CommonJS.
 writeFileSync(join(cjsDir, 'package.json'), JSON.stringify({ type: 'commonjs' }, null, 2));
 
-// Expose the CommonJS entrypoint where consumers expect it.
-writeFileSync(join(distDir, 'index.cjs'), "module.exports = require('./cjs/index.js');\n");
+// Expose the CommonJS entrypoints where consumers expect them.
+for (const entry of ['index', 'browser']) {
+    writeFileSync(join(distDir, `${entry}.cjs`), `module.exports = require('./cjs/${entry}.js');\n`);
+}
