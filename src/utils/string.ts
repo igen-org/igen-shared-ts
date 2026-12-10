@@ -1,10 +1,20 @@
 import type { Optional } from '../types.js';
-import { isDefined } from './std.js';
+import { isDefined, isString } from './std.js';
+
+export type CapitalizeOptions = {
+    /**
+     * Lowercases the rest of the string, so `'hELLO'` becomes `'Hello'`. Defaults to false.
+     */
+    lowerRest?: boolean;
+};
 
 /**
- * Capitalizes only the first letter of the provided string.
+ * Uppercases the first letter of the provided string; the rest is kept unless `lowerRest` is set.
  */
-export const capitalize = (str: string): string => str.charAt(0).toUpperCase() + str.slice(1);
+export const capitalize = (str: string, options?: CapitalizeOptions): string => {
+    const rest = str.slice(1);
+    return str.charAt(0).toUpperCase() + (options?.lowerRest === true ? rest.toLowerCase() : rest);
+};
 
 const splitWords = (value: string): string[] => {
     const trimmed = value.trim();
@@ -210,3 +220,20 @@ export const isBlank = (str: Optional<string>): boolean => !isDefined(str) || st
  * Checks whether a string exists and has at least one non-whitespace character.
  */
 export const isNotBlank = (str: Optional<string>): boolean => isDefined(str) && str.trim().length > 0;
+
+/**
+ * Joins rows of cells into tab-separated text (one row per line), the format spreadsheets paste.
+ * Cells are not escaped: tabs or line breaks inside a cell break the layout.
+ */
+export const tabularString = (rows: ReadonlyArray<readonly string[]>): string => rows.map((row) => row.join('\t')).join('\n');
+
+/**
+ * Removes every character that does not belong to the given character class.
+ * `charClass` is the content of a regex character class without the brackets, e.g. `'0-9'` or `/A-Z0-9/i`.
+ * A RegExp keeps its `i`, `u` and `v` flags.
+ */
+export const keepOnly = (str: string, charClass: string | RegExp): string => {
+    const source = isString(charClass) ? charClass : charClass.source;
+    const flags = isString(charClass) ? '' : charClass.flags.replace(/[^iuv]/g, '');
+    return str.replace(new RegExp(`[^${source}]`, `g${flags}`), '');
+};

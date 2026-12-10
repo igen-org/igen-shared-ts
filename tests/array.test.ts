@@ -2,16 +2,23 @@ import { describe, expect, it } from 'vitest';
 
 import {
     chunk,
+    combine,
     compact,
     count,
+    createMatrix,
     difference,
     flatten,
     groupBy,
+    insertBetweenAll,
     intersection,
     isEmpty,
+    last,
     partition,
     range,
+    sortedBy,
+    toArray,
     unique,
+    uniqueBy,
     without,
     withoutAll,
     zip,
@@ -90,5 +97,92 @@ describe('array utilities', () => {
             [1, 'a'],
             [2, 'b'],
         ]);
+    });
+});
+
+describe('array utilities (collection helpers)', () => {
+    it('toArray wraps single values and returns arrays as-is', () => {
+        const arr = [1, 2];
+        expect(toArray(arr)).toBe(arr);
+        expect(toArray(3)).toEqual([3]);
+    });
+
+    it('createMatrix builds rows x cols filled with undefined by default', () => {
+        expect(createMatrix(2, 3)).toEqual([
+            [undefined, undefined, undefined],
+            [undefined, undefined, undefined],
+        ]);
+        expect(createMatrix(0, 3)).toEqual([]);
+    });
+
+    it('createMatrix calls fill once per cell so objects are not shared', () => {
+        const matrix = createMatrix(2, 2, (row, col) => ({ row, col }));
+        expect(matrix[1]![0]).toEqual({ row: 1, col: 0 });
+        expect(matrix[0]![0]).not.toBe(matrix[0]![1]);
+    });
+
+    it('createMatrix rejects negative or fractional sizes', () => {
+        expect(() => createMatrix(-1, 2)).toThrow(/rows/);
+        expect(() => createMatrix(2, 1.5)).toThrow(/cols/);
+    });
+
+    it('uniqueBy keeps the first item per key, by property or function', () => {
+        const items = [
+            { id: 1, name: 'a' },
+            { id: 2, name: 'b' },
+            { id: 1, name: 'c' },
+        ];
+        expect(uniqueBy(items, 'id').map((item) => item.name)).toEqual(['a', 'b']);
+        expect(uniqueBy(['apple', 'avocado', 'banana'], (value) => value[0])).toEqual(['apple', 'banana']);
+    });
+
+    it('sortedBy returns a sorted copy without mutating the input', () => {
+        const input = [{ n: 3 }, { n: 1 }, { n: 2 }];
+        const result = sortedBy(input, (item) => item.n);
+        expect(result.map((item) => item.n)).toEqual([1, 2, 3]);
+        expect(input.map((item) => item.n)).toEqual([3, 1, 2]);
+        expect(sortedBy(input, (item) => item.n, 'desc').map((item) => item.n)).toEqual([3, 2, 1]);
+    });
+
+    it('sortedBy handles strings, dates and custom comparators', () => {
+        expect(sortedBy(['b', 'a', 'c'], (value) => value)).toEqual(['a', 'b', 'c']);
+        const dates = [new Date(2024, 1, 1), new Date(2023, 1, 1)];
+        expect(sortedBy(dates, (value) => value)[0]).toBe(dates[1]);
+        expect(
+            sortedBy(
+                ['aa', 'b', 'ccc'],
+                (value) => value,
+                'asc',
+                (a, b) => b.length - a.length,
+            ),
+        ).toEqual(['ccc', 'aa', 'b']);
+    });
+
+    it('sortedBy keeps nullish values last in both directions', () => {
+        const values = [2, null, 1, undefined, 3];
+        expect(sortedBy(values, (value) => value)).toEqual([1, 2, 3, null, undefined]);
+        expect(sortedBy(values, (value) => value, 'desc')).toEqual([3, 2, 1, null, undefined]);
+    });
+
+    it('insertBetweenAll places the separator between items only', () => {
+        expect(insertBetweenAll([1, 2, 3], 0)).toEqual([1, 0, 2, 0, 3]);
+        expect(insertBetweenAll([1], 0)).toEqual([1]);
+        expect(insertBetweenAll([], 0)).toEqual([]);
+    });
+
+    it('last returns the final item or undefined', () => {
+        expect(last([1, 2, 3])).toBe(3);
+        expect(last([])).toBeUndefined();
+    });
+
+    it('combine builds the cartesian product without repeated pairs', () => {
+        expect(combine([1, 2], ['a', 'b'])).toEqual([
+            [1, 'a'],
+            [1, 'b'],
+            [2, 'a'],
+            [2, 'b'],
+        ]);
+        expect(combine([1, 1], ['a'])).toEqual([[1, 'a']]);
+        expect(combine([], ['a'])).toEqual([]);
     });
 });

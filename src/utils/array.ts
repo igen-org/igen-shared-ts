@@ -1,4 +1,4 @@
-import type { Optional, Predicate, Transformer } from '../types.js';
+import type { MaybeArray, Optional, Predicate, Something, Transformer } from '../types.js';
 import { isDefined } from './std.js';
 
 /**
@@ -130,3 +130,104 @@ export const flatten = <T>(array: T[][]): T[] => array.reduce<T[]>((acc, current
  * Counts the number of items matching the predicate.
  */
 export const count = <T>(array: T[], predicate: Predicate<T>): number => array.filter(predicate).length;
+
+/**
+ * Wraps a single value in an array, returning arrays untouched.
+ */
+export const toArray = <T>(value: MaybeArray<T>): T[] => (Array.isArray(value) ? value : [value]);
+
+const assertDimension = (value: number, name: string): void => {
+    if (!Number.isInteger(value) || value < 0) {
+        throw new Error(`${name} must be a non-negative integer`);
+    }
+};
+
+/**
+ * Creates a `rows x cols` matrix. Without `fill` every cell is `undefined`.
+ * `fill` is called once per cell, so object values are never shared between cells.
+ * @throws Error when rows or cols is not a non-negative integer.
+ */
+export function createMatrix<T>(rows: number, cols: number, fill: (row: number, col: number) => T): T[][];
+export function createMatrix<T = undefined>(rows: number, cols: number): Array<Array<T | undefined>>;
+export function createMatrix<T>(rows: number, cols: number, fill?: (row: number, col: number) => T): Array<Array<T | undefined>> {
+    assertDimension(rows, 'rows');
+    assertDimension(cols, 'cols');
+    return Array.from({ length: rows }, (_, row) => Array.from({ length: cols }, (_, col) => fill?.(row, col)));
+}
+
+/**
+ * Returns the first item for each distinct key, preserving order.
+ * The key is either a property name or a function deriving it from the item.
+ */
+export const uniqueBy = <T, K>(array: readonly T[], key: keyof T | Transformer<T, K>): T[] => {
+    const keyOf = typeof key === 'function' ? key : (item: T): unknown => item[key];
+    const seen = new Set<unknown>();
+    const result: T[] = [];
+
+    for (const item of array) {
+        const derived = keyOf(item);
+        if (!seen.has(derived)) {
+            seen.add(derived);
+            result.push(item);
+        }
+    }
+
+    return result;
+};
+
+export type SortDirection = 'asc' | 'desc';
+
+const defaultCompare = (a: unknown, b: unknown): number => {
+    if (typeof a === 'number' && typeof b === 'number') return a - b;
+    if (typeof a === 'bigint' && typeof b === 'bigint') return a < b ? -1 : a > b ? 1 : 0;
+    if (typeof a === 'boolean' && typeof b === 'boolean') return Number(a) - Number(b);
+    if (a instanceof Date && b instanceof Date) return a.getTime() - b.getTime();
+    return String(a).localeCompare(String(b));
+};
+
+/**
+ * Returns a sorted copy of the array ordered by the selected value, without mutating the input.
+ * The default comparison handles numbers, bigints, booleans and dates natively and compares anything
+ * else with `localeCompare`. Nullish selected values always go last, in either direction.
+ */
+export const sortedBy = <T, U>(
+    array: readonly T[],
+    selector: Transformer<T, U>,
+    direction: SortDirection = 'asc',
+    compare: (a: Something<U>, b: Something<U>) => number = defaultCompare,
+): T[] => {
+    const sign = direction === 'asc' ? 1 : -1;
+
+    return array
+        .map((item) => ({ item, value: selector(item) }))
+        .sort((a, b) => {
+            const aMissing = !isDefined(a.value);
+            const bMissing = !isDefined(b.value);
+            if (aMissing || bMissing) {
+                return Number(aMissing) - Number(bMissing);
+            }
+            return sign * compare(a.value as Something<U>, b.value as Something<U>);
+        })
+        .map(({ item }) => item);
+};
+
+/**
+ * Returns a new array with `separator` inserted between every pair of items.
+ */
+export const insertBetweenAll = <T>(array: readonly T[], separator: T): T[] => {
+    return array.flatMap((item, index) => (index === 0 ? [item] : [separator, item]));
+};
+
+/**
+ * Returns the last item, or `undefined` for an empty array.
+ */
+export const last = <T>(array: readonly T[]): T | undefined => array[array.length - 1];
+
+/**
+ * Cartesian product of two arrays as `[a, b]` tuples, in input order.
+ * Pairs repeated because of duplicate inputs (compared with `===`) appear only once.
+ */
+export const combine = <A, B>(a: readonly A[], b: readonly B[]): Array<[A, B]> => {
+    const uniqueB = unique([...b]);
+    return unique([...a]).flatMap((itemA) => uniqueB.map((itemB): [A, B] => [itemA, itemB]));
+};
