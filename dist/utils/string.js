@@ -1,8 +1,11 @@
-import { isDefined } from './std.js';
+import { isDefined, isString } from './std.js';
 /**
- * Capitalizes only the first letter of the provided string.
+ * Uppercases the first letter of the provided string; the rest is kept unless `lowerRest` is set.
  */
-export const capitalize = (str) => str.charAt(0).toUpperCase() + str.slice(1);
+export const capitalize = (str, options) => {
+    const rest = str.slice(1);
+    return str.charAt(0).toUpperCase() + (options?.lowerRest === true ? rest.toLowerCase() : rest);
+};
 const splitWords = (value) => {
     const trimmed = value.trim();
     if (!trimmed) {
@@ -150,4 +153,19 @@ export const isBlank = (str) => !isDefined(str) || str.trim().length === 0;
  * Checks whether a string exists and has at least one non-whitespace character.
  */
 export const isNotBlank = (str) => isDefined(str) && str.trim().length > 0;
+/**
+ * Joins rows of cells into tab-separated text (one row per line), the format spreadsheets paste.
+ * Cells are not escaped: tabs or line breaks inside a cell break the layout.
+ */
+export const tabularString = (rows) => rows.map((row) => row.join('\t')).join('\n');
+/**
+ * Removes every character that does not belong to the given character class.
+ * `charClass` is the content of a regex character class without the brackets, e.g. `'0-9'` or `/A-Z0-9/i`.
+ * A RegExp keeps its `i`, `u` and `v` flags.
+ */
+export const keepOnly = (str, charClass) => {
+    const source = isString(charClass) ? charClass : charClass.source;
+    const flags = isString(charClass) ? '' : charClass.flags.replace(/[^iuv]/g, '');
+    return str.replace(new RegExp(`[^${source}]`, `g${flags}`), '');
+};
 //# sourceMappingURL=string.js.map

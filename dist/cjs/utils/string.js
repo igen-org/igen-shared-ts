@@ -1,11 +1,14 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.isNotBlank = exports.isBlank = exports.trim = exports.base64Decode = exports.base64Encode = exports.countOccurrences = exports.stripSuffix = exports.stripPrefix = exports.truncate = exports.camelCase = exports.kebabCase = exports.snakeCase = exports.capitalize = void 0;
+exports.keepOnly = exports.tabularString = exports.isNotBlank = exports.isBlank = exports.trim = exports.base64Decode = exports.base64Encode = exports.countOccurrences = exports.stripSuffix = exports.stripPrefix = exports.truncate = exports.camelCase = exports.kebabCase = exports.snakeCase = exports.capitalize = void 0;
 const std_js_1 = require("./std.js");
 /**
- * Capitalizes only the first letter of the provided string.
+ * Uppercases the first letter of the provided string; the rest is kept unless `lowerRest` is set.
  */
-const capitalize = (str) => str.charAt(0).toUpperCase() + str.slice(1);
+const capitalize = (str, options) => {
+    const rest = str.slice(1);
+    return str.charAt(0).toUpperCase() + (options?.lowerRest === true ? rest.toLowerCase() : rest);
+};
 exports.capitalize = capitalize;
 const splitWords = (value) => {
     const trimmed = value.trim();
@@ -166,4 +169,21 @@ exports.isBlank = isBlank;
  */
 const isNotBlank = (str) => (0, std_js_1.isDefined)(str) && str.trim().length > 0;
 exports.isNotBlank = isNotBlank;
+/**
+ * Joins rows of cells into tab-separated text (one row per line), the format spreadsheets paste.
+ * Cells are not escaped: tabs or line breaks inside a cell break the layout.
+ */
+const tabularString = (rows) => rows.map((row) => row.join('\t')).join('\n');
+exports.tabularString = tabularString;
+/**
+ * Removes every character that does not belong to the given character class.
+ * `charClass` is the content of a regex character class without the brackets, e.g. `'0-9'` or `/A-Z0-9/i`.
+ * A RegExp keeps its `i`, `u` and `v` flags.
+ */
+const keepOnly = (str, charClass) => {
+    const source = (0, std_js_1.isString)(charClass) ? charClass : charClass.source;
+    const flags = (0, std_js_1.isString)(charClass) ? '' : charClass.flags.replace(/[^iuv]/g, '');
+    return str.replace(new RegExp(`[^${source}]`, `g${flags}`), '');
+};
+exports.keepOnly = keepOnly;
 //# sourceMappingURL=string.js.map
